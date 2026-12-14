@@ -6526,7 +6526,71 @@
     if (el) el.textContent = text;
   }
 
+  // ---- Hybrid Dash 4.0: WHY IS THE SCAN STUCK? -----------------------------------------
+  // Testers reported "the scan does not work" without saying what they saw. The scan itself only
+  // ever says "waiting for start/finish", whatever the reason. This watchdog looks once a second
+  // and names the most likely cause in plain words: wrong reading mode (Printout), no data from
+  // the car, the car off the track, no new piece for a while, or no start/finish after 20 s.
+  // It only reads; it never changes the scan. The one exception is the button that switches the
+  // reading mode to Rail, which goes through the same switch as Options (setting-ontrack).
+  const SCAN_WACHE_KEINE_DATEN_MS = 3000, SCAN_WACHE_KEIN_TEIL_MS = 8000, SCAN_WACHE_KEIN_START_MS = 20000;
+  let garageScanWacheTakt = null;
+  function garageScanHinweis(text, aufBahn) {
+    const box = $('gar-scan-hinweis');
+    if (!box) return;
+    box.hidden = !text;
+    if ($('gar-scan-hinweis-text')) $('gar-scan-hinweis-text').textContent = text || '';
+    const b = $('gar-scan-auf-bahn');
+    if (b) { b.hidden = !aufBahn; b.textContent = t('Auf Bahn umstellen'); }
+  }
+  function garageScanWacheLage(jetzt) {
+    if (!garageScan.aktiv) return null;
+    if (typeof trackMode === 'string' && trackMode !== 'on') {
+      return { text: t('Das Auto steht auf Ausdruck (gedruckte Muster). Der Streckenscan braucht die Leseart Bahn.'), aufBahn: true };
+    }
+    const seitPaket = jetzt - (garageScan.letztesPaket || garageScan.startZeit);
+    if (seitPaket > SCAN_WACHE_KEINE_DATEN_MS) {
+      return { text: t('Seit {s} s keine Daten vom Auto. Ist es eingeschaltet und noch verbunden (Garage)?')
+        .replace('{s}', Math.round(seitPaket / 1000)) };
+    }
+    const car = garageScan.car;
+    const seitTeil = jetzt - (garageScan.letzterWechsel || garageScan.startZeit);
+    if (seitTeil > SCAN_WACHE_KEIN_TEIL_MS) {
+      if (car && car.tileCode === TILE_OFFTRACK) {
+        return { text: t('Das Auto meldet, dass es neben der Strecke steht. Setz es auf ein Streckenteil, am besten kurz vor Start/Ziel.') };
+      }
+      return { text: t('Seit {s} s kein neues Streckenteil. Faehrt das Auto? Steht es auf der Bahn?')
+        .replace('{s}', Math.round(seitTeil / 1000)) };
+    }
+    if (!garageScan.started && jetzt - garageScan.startZeit > SCAN_WACHE_KEIN_START_MS) {
+      return { text: t('Nach {s} s noch kein Start/Ziel gesehen. Ist das Start/Ziel-Teil Teil der Runde?')
+        .replace('{s}', Math.round((jetzt - garageScan.startZeit) / 1000)) };
+    }
+    return null;
+  }
+  function garageScanWache() {
+    const lage = garageScanWacheLage(Date.now());
+    garageScanHinweis(lage ? lage.text : '', lage && lage.aufBahn);
+    if (!garageScan.aktiv) garageScanWacheStopp();
+  }
+  function garageScanWacheStart() {
+    garageScanWacheStopp();
+    garageScanWacheTakt = setInterval(garageScanWache, 1000);
+  }
+  function garageScanWacheStopp() {
+    if (garageScanWacheTakt) { clearInterval(garageScanWacheTakt); garageScanWacheTakt = null; }
+    garageScanHinweis('');
+  }
+  if ($('gar-scan-auf-bahn')) {
+    $('gar-scan-auf-bahn').onclick = () => {
+      const s = $('setting-ontrack');
+      if (s && !s.checked) { s.checked = true; s.dispatchEvent(new Event('change')); }
+      garageScanWache();
+    };
+  }
+
   function garageScanAbbrechen(meldung) {
+    garageScanWacheStopp();
     garageScan.aktiv = false;
     garageScan.car = null;
     if (typeof scanFahrStopp === 'function') scanFahrStopp();     // v1.0.37: NPC-Scanfahrer
@@ -6548,6 +6612,10 @@
     garageScan.versuch = 1;
     garageScan.lastCount = null;
     garageScan.votes = {};
+    garageScan.startZeit = Date.now();
+    garageScan.letztesPaket = 0;
+    garageScan.letzterWechsel = 0;
+    garageScanWacheStart();
     const gehen = $('gar-scan-start'), stopp = $('gar-scan-stop');
     if (gehen) gehen.hidden = true;
     if (stopp) stopp.hidden = false;
@@ -6568,9 +6636,11 @@
     if (!garageScan.aktiv) return;
     garageScanSperre(bytes);
     const counter = bytes[11], type = bytes[12];
+    garageScan.letztesPaket = Date.now();   // Hybrid Dash 4.0: for the watchdog above
     if (garageScan.lastCount === null) {
       garageScan.lastCount = counter; garageScan.votes = {}; return;
     }
+    if (counter !== garageScan.lastCount) garageScan.letzterWechsel = Date.now();
     if (counter === garageScan.lastCount) {
       garageScan.votes[type] = (garageScan.votes[type] || 0) + 1;
       return;

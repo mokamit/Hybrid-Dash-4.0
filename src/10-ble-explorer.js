@@ -6042,6 +6042,13 @@
     "Strafe gesamt (s)": "Total penalty (s)",
     "Datum;Zeit;Modus;Strecke;Auto;Kennung;Rolle;Runde;Zeit (s);km sim;m echt": "Date;Time;Mode;Track;Car;ID;Role;Lap;Time (s);km sim;m real",
     "Auto;Sitzungen;Runden;Beste (s);km sim;m echt": "Car;Sessions;Laps;Best (s);km sim;m real",
+    // Hybrid Dash 4.0: track scan watchdog (60-track.js).
+    "Auf Bahn umstellen": "Switch to Rail",
+    "Das Auto steht auf Ausdruck (gedruckte Muster). Der Streckenscan braucht die Leseart Bahn.": "The car is set to Printout (printed patterns). The track scan needs the Rail reading mode.",
+    "Seit {s} s keine Daten vom Auto. Ist es eingeschaltet und noch verbunden (Garage)?": "No data from the car for {s} s. Is it switched on and still connected (Garage)?",
+    "Das Auto meldet, dass es neben der Strecke steht. Setz es auf ein Streckenteil, am besten kurz vor Start/Ziel.": "The car reports that it is off the track. Put it on a track piece, ideally just before start/finish.",
+    "Seit {s} s kein neues Streckenteil. Faehrt das Auto? Steht es auf der Bahn?": "No new track piece for {s} s. Is the car moving, and is it on the track?",
+    "Nach {s} s noch kein Start/Ziel gesehen. Ist das Start/Ziel-Teil Teil der Runde?": "No start/finish seen after {s} s. Is the start/finish piece part of the loop?",
   };
 
   // Spanisches Woerterbuch. Gleiche Schluessel (der deutsche Text) wie I18N_EN, aber nur die
